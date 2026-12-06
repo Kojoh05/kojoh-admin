@@ -36,6 +36,7 @@ KA.boot('seo', function (ctx) {
   var SITE = 'https://www.kojohhi.com';
   main.innerHTML = '<div class="ka-head"><div><h1>SEO keywords</h1><p>The searches you want KOJOH to show up for. Add them for the whole website or for one project. '
     + 'They go into the page title, a visible "People also search for" line, the Google data on the page, and llms.txt for AI assistants. Press Publish when you are done.</p></div></div>'
+    + '<div id="kwImport"></div>'
     + '<div class="ka-card" style="margin-bottom:1rem"><div class="ka-grid2">'
     + '<div><label class="ka-label">Keywords for</label><select class="ka-select" id="kwFor"></select><div class="ka-hint" id="kwLink"></div></div>'
     + '<div><label class="ka-label">Add keywords (separate with commas)</label><input class="ka-input" id="kwNew" placeholder="kirana store dataset, grocery sales data india" autocomplete="off">'
@@ -130,6 +131,42 @@ KA.boot('seo', function (ctx) {
     if (r.error) { KA.toast(r.error.message, true); return; }
     load();
   };
+
+  // Keyword packs written by Claude live in drafts/seo-keywords.json. Shows only what is not in the database yet.
+  async function showImport() {
+    var box = document.getElementById('kwImport'), pack = null;
+    try { var f = await fetch('drafts/seo-keywords.json?x=' + Date.now(), { cache: 'no-store' }); if (f.ok) pack = await f.json(); } catch (e) {}
+    if (!pack) { box.innerHTML = ''; return; }
+    var ds = await supa.from('datasets').select('id, slug').eq('is_published', true);
+    var all = [], from = 0;
+    while (true) {
+      var q = await supa.from('seo_keywords').select('dataset_id, keyword').range(from, from + 999);
+      if (q.error) { box.innerHTML = ''; return; }
+      all = all.concat(q.data || []); if (!q.data || q.data.length < 1000) break; from += 1000;
+    }
+    var have = {}; all.forEach(function (k) { have[(k.dataset_id || '') + '|' + k.keyword.trim().toLowerCase()] = 1; });
+    var bySlug = {}; (ds.data || []).forEach(function (d) { bySlug[d.slug] = d.id; });
+    var todo = [], seen = {};
+    function add(id, k) { k = String(k).trim().replace(/\s+/g, ' '); var key = (id || '') + '|' + k.toLowerCase();
+      if (k.length < 2 || k.length > 80 || have[key] || seen[key]) return; seen[key] = 1; todo.push({ dataset_id: id, keyword: k }); }
+    (pack.site || []).forEach(function (k) { add(null, k); });
+    Object.keys(pack.projects || {}).forEach(function (slug) { if (bySlug[slug]) pack.projects[slug].forEach(function (k) { add(bySlug[slug], k); }); });
+    if (!todo.length) { box.innerHTML = ''; return; }
+    var nProj = {}; todo.forEach(function (t) { nProj[t.dataset_id || 'site'] = 1; });
+    box.innerHTML = '<div class="ka-card" style="margin-bottom:1rem"><h2>From Claude</h2><p class="ka-hint">' + todo.length + ' new search keywords for '
+      + Object.keys(nProj).length + ' pages (whole website and projects), written the way students search. Keywords you already have are skipped.</p>'
+      + '<div class="ka-btnrow" style="margin-top:0.6rem"><button class="ka-btn ka-btn-primary" type="button" id="kwImpGo">Add ' + todo.length + ' keywords</button></div></div>';
+    document.getElementById('kwImpGo').onclick = async function () {
+      var b = this; b.disabled = true; b.textContent = 'Adding';
+      for (var i = 0; i < todo.length; i += 50) {
+        var r = await supa.from('seo_keywords').insert(todo.slice(i, i + 50));
+        if (r.error) { KA.toast(r.error.message, true); b.disabled = false; b.textContent = 'Try again'; return; }
+      }
+      KA.toast('Added ' + todo.length + ' keywords. Press Publish to put them on the website.');
+      showImport(); load();
+    };
+  }
+  showImport();
 
   supa.from('admin_settings').select('value').eq('key', 'deploy_hook').maybeSingle().then(function (r) {
     if (r.data && r.data.value) document.getElementById('kwHook').value = r.data.value;
