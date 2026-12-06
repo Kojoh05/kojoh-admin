@@ -10,5 +10,17 @@
   "title": "Data Analyst Projects for Freshers in India: 7 Ideas + Datasets",
   "description": "7 data analyst projects for freshers in India, with messy real-world datasets for SQL, Python, Excel and Power BI. Five are free to download.",
   "rev": "2026-11-18T18:35:03Z"
+ },
+ {
+  "slug": "quick-commerce-dataset-dark-store-project-ideas",
+  "title": "10 Project Ideas From One Quick Commerce Dataset (Dark Store Operations)",
+  "description": "One quick commerce dataset, ten portfolio project ideas: on-time rate, queues, staffing, missing items, rain, wastage and unit economics, in SQL, Excel and Power BI.",
+  "rev": "2026-12-06T18:30:37Z"
+ },
+ {
+  "slug": "dashboard-on-time-rate-customer-clock",
+  "title": "Why Your On-Time Rate Is Wrong: The Dashboard Clock Trap (With a SQL Fix)",
+  "description": "A dashboard says 91% on time. The customer clock says 78%. Same orders, two start times. How to spot the trap, fix it in SQL and explain it in an interview.",
+  "rev": "2026-12-06T18:30:37Z"
  }
 ]
