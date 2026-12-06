@@ -13,14 +13,14 @@
  },
  {
   "slug": "quick-commerce-dataset-dark-store-project-ideas",
-  "title": "10 Project Ideas From One Quick Commerce Dataset (Dark Store Operations)",
-  "description": "One quick commerce dataset, ten portfolio project ideas: on-time rate, queues, staffing, missing items, rain, wastage and unit economics, in SQL, Excel and Power BI.",
-  "rev": "2026-12-06T18:30:37Z"
+  "title": "Quick Commerce Dataset: 10 Dark Store Project Ideas (SQL, Excel, Power BI)",
+  "description": "A quick commerce dataset with 10 portfolio project ideas: on-time rate, queues, staffing, refunds, rain, wastage and unit economics in SQL, Excel and Power BI.",
+  "rev": "2026-12-06T18:43:44Z"
  },
  {
   "slug": "dashboard-on-time-rate-customer-clock",
   "title": "Why Your On-Time Rate Is Wrong: The Dashboard Clock Trap (With a SQL Fix)",
   "description": "A dashboard says 91% on time. The customer clock says 78%. Same orders, two start times. How to spot the trap, fix it in SQL and explain it in an interview.",
-  "rev": "2026-12-06T18:30:37Z"
+  "rev": "2026-12-06T18:43:44Z"
  }
 ]
