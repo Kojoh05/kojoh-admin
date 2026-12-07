@@ -23,7 +23,8 @@ if (/^\/admin(\/|$)/.test(location.pathname)) document.write('<base href="/admin
 .cr-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-top:0.6rem}
 .cr-row .ka-input,.cr-row .ka-select{max-width:18rem}
 .cr-sw{display:inline-block;width:0.95rem;height:0.95rem;border-radius:4px;border:1px solid #141317;vertical-align:-2px;margin-right:0.3rem}
-.cc-classic{background:#fff}.cc-sand{background:#F4E9D8}.cc-mint{background:#DDF1E6}.cc-sky{background:#DCEBFA}.cc-rose{background:#F8E1E4}.cc-lilac{background:#E8E2F7}.cc-ink{background:#141317}
+.cr-fb{width:100%;min-height:4.5rem;margin-top:0.6rem}
+.cr-col input[type=color]{width:2.4rem;height:2rem;border:1px solid var(--line);border-radius:6px;padding:1px;background:var(--card)}
 .cr-done{font-size:0.82rem}
 </style>
 </head>
@@ -35,7 +36,8 @@ if (/^\/admin(\/|$)/.test(location.pathname)) document.write('<base href="/admin
 KA.boot('creators', function (ctx) {
   var main = ctx.main, s = KA.supa, esc = KA.esc;
   var SITE = 'https://www.kojohhi.com';
-  var COLORS = ['classic', 'sand', 'mint', 'sky', 'rose', 'lilac', 'ink'];
+  var HEX = /^#[0-9a-f]{6}$/i, LEGACY = { classic: ['#FFFFFF', '#141317'], sand: ['#F4E9D8', '#141317'], mint: ['#DDF1E6', '#141317'], sky: ['#DCEBFA', '#141317'], rose: ['#F8E1E4', '#141317'], lilac: ['#E8E2F7', '#141317'], ink: ['#141317', '#FFFFFF'] };
+  function cols(x) { var l = LEGACY[x.card_color] || LEGACY.ink; return [HEX.test(x.card_bg || '') ? x.card_bg.toUpperCase() : l[0], HEX.test(x.card_fg || '') ? x.card_fg.toUpperCase() : l[1]]; }
   var STATUS = [['submitted', 'New'], ['selected', 'Selected'], ['building', 'Building'], ['live', 'Live'], ['declined', 'Declined']];
   var tab = 'submitted', SUBS = [], CREATORS = {}, DS = [], CERTS = {};
 
@@ -45,7 +47,7 @@ KA.boot('creators', function (ctx) {
     + '<div class="ka-card" style="margin-top:1.5rem"><h2>Creator profiles</h2><p class="ka-hint">Shown on the Creators page and on their project pages.</p><div id="crProfiles" style="margin-top:0.6rem"></div></div>';
 
   function code() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = 'KJ-'; var r = new Uint32Array(8); crypto.getRandomValues(r); for (var i = 0; i < 8; i++) o += a[r[i] % a.length]; return o; }
-  function colorSel(id, cur) { return '<select class="ka-select" data-color="' + id + '">' + COLORS.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; }
+  function colorPick(c) { return '<span class="cr-col" title="Card and text colour"><input type="color" data-bg value="' + c[0] + '"> <input type="color" data-fg value="' + c[1] + '"></span>'; }
 
   async function load() {
     var r = await Promise.all([
@@ -81,14 +83,14 @@ KA.boot('creators', function (ctx) {
       return '<div class="cr-item" data-id="' + x.id + '">'
         + '<h3>' + esc(x.idea_title) + '</h3>'
         + '<div class="cr-meta"><span><b>' + esc(x.name) + '</b>' + (x.headline ? ', ' + esc(x.headline) : '') + '</span><span>' + prof + '</span><span>' + esc(x.email || '') + '</span>'
-        + '<span>' + esc(x.domain || '') + '</span><span>' + esc((x.tools || []).join(', ')) + '</span><span><i class="cr-sw cc-' + esc(x.card_color) + '"></i>' + esc(x.card_color) + '</span><span>' + KA.date(x.created_at) + '</span></div>'
+        + '<span>' + esc(x.domain || '') + '</span><span>' + esc((x.tools || []).join(', ')) + '</span><span><i class="cr-sw" style="background:' + cols(x)[0] + ';border-color:' + cols(x)[1] + '"></i>' + cols(x).join(' / ') + '</span><span>' + KA.date(x.created_at) + '</span></div>'
         + '<div class="cr-desc">' + esc(x.description) + '</div>'
         + '<div class="cr-meta"><span>Sharing: <b>' + esc({ idea_only: 'idea only', synthetic: 'synthetic data they made', public: 'openly licensed data' }[x.data_kind]) + '</b></span>'
         + (x.source_note ? '<span>Source: ' + esc(x.source_note) + '</span>' : '')
         + (x.file_path ? '<span><a href="#" data-file="' + esc(x.file_path) + '">Download ' + esc(x.file_name || 'file') + '</a></span>' : '') + '</div>'
         + '<div class="cr-row"><select class="ka-select" data-status>' + STATUS.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === x.status ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>'
-        + '<input class="ka-input" data-note placeholder="Private note" value="' + esc(x.admin_note || '') + '">'
-        + '<button class="ka-btn ka-btn-sm" data-save>Save</button></div>'
+        + '<button class="ka-btn ka-btn-sm" data-save>Save status and feedback</button></div>'
+        + '<textarea class="ka-textarea cr-fb" data-fb placeholder="Feedback to the creator. They can read this on the Creators page: what you kept, what the team changed to meet the KOJOH data standard, and why.">' + esc(x.feedback || '') + '</textarea>'
         + '<div class="cr-row">' + (cr ? '<span class="cr-done">Creator: <b>' + esc(cr.name) + '</b> (/' + esc(cr.slug) + ')</span>' : '<button class="ka-btn ka-btn-sm" data-mkcreator>Create creator profile</button>')
         + '<select class="ka-select" data-ds><option value="">Link the KOJOH project</option>' + DS.map(function (d) { return '<option value="' + d.id + '"' + (d.id === x.dataset_id ? ' selected' : '') + '>' + esc(d.title) + '</option>'; }).join('') + '</select>'
         + '<input class="ka-input" data-kaggle placeholder="Kaggle URL" value="' + esc(x.kaggle_url || '') + '"><button class="ka-btn ka-btn-sm" data-link>Link</button></div>'
@@ -108,7 +110,7 @@ KA.boot('creators', function (ctx) {
         + '<input class="ka-input" data-f="headline" value="' + esc(c.headline || '') + '" placeholder="Headline">'
         + '<input class="ka-input" data-f="profile_url" value="' + esc(c.profile_url || '') + '" placeholder="Profile URL">'
         + '<input class="ka-input" data-f="avatar_url" value="' + esc(c.avatar_url || '') + '" placeholder="Photo URL (optional)">'
-        + colorSel(c.id, c.card_color)
+        + colorPick(cols(c))
         + '<label class="ka-hint"><input type="checkbox" data-f="is_featured"' + (c.is_featured ? ' checked' : '') + '> Show on Creators page</label>'
         + '<button class="ka-btn ka-btn-sm" data-psave>Save</button><span class="ka-hint">' + n + ' project' + (n === 1 ? '' : 's') + '</span></div></div>';
     }).join('');
@@ -124,7 +126,7 @@ KA.boot('creators', function (ctx) {
       window.open(r.data.signedUrl, '_blank', 'noopener'); return;
     }
     if (e.target.matches('[data-save]')) {
-      r = await s.from('creator_submissions').update({ status: item.querySelector('[data-status]').value, admin_note: item.querySelector('[data-note]').value || null, updated_at: new Date().toISOString() }).eq('id', id);
+      r = await s.from('creator_submissions').update({ status: item.querySelector('[data-status]').value, feedback: item.querySelector('[data-fb]').value.trim() || null, updated_at: new Date().toISOString() }).eq('id', id);
       if (r.error) return KA.toast(r.error.message, true);
       KA.toast('Saved'); return load();
     }
@@ -134,7 +136,7 @@ KA.boot('creators', function (ctx) {
       if (!cid) {
         var base = KA.slugify(x.name) || 'creator', slug = base, taken = Object.keys(CREATORS).map(function (k) { return CREATORS[k].slug; }), i = 2;
         while (taken.indexOf(slug) >= 0) slug = base + '-' + i++;
-        r = await s.from('creators').insert({ user_id: x.user_id, slug: slug, name: x.name, headline: x.headline, profile_url: x.profile_url, card_color: x.card_color }).select('id').single();
+        r = await s.from('creators').insert({ user_id: x.user_id, slug: slug, name: x.name, headline: x.headline, profile_url: x.profile_url, card_bg: cols(x)[0], card_fg: cols(x)[1] }).select('id').single();
         if (r.error) return KA.toast(r.error.message, true);
         cid = r.data.id;
       }
@@ -156,7 +158,7 @@ KA.boot('creators', function (ctx) {
       if (!ds) return;
       if (!KA.confirm('Issue a creator certificate to ' + x.name + ' for "' + ds.title + '"?')) return;
       var c = code();
-      r = await s.from('practice_certificates').insert({ code: c, user_id: x.user_id, name: x.name, role: ds.slug, role_title: ds.title, level: 'creator', status: 'issued', issued_at: new Date().toISOString(), theme: x.card_color });
+      r = await s.from('practice_certificates').insert({ code: c, user_id: x.user_id, name: x.name, role: ds.slug, role_title: ds.title, level: 'creator', status: 'issued', issued_at: new Date().toISOString(), theme: (x.creator_id && CREATORS[x.creator_id] ? cols(CREATORS[x.creator_id]) : cols(x)).join('|') });
       if (r.error) return KA.toast(r.error.message, true);
       try { navigator.clipboard.writeText(SITE + '/certificate?id=' + c); } catch (err) {}
       KA.toast('Certificate ' + c + ' issued. Link copied, send it to them.'); return load();
@@ -167,7 +169,7 @@ KA.boot('creators', function (ctx) {
     if (!e.target.matches('[data-psave]')) return;
     var row = e.target.closest('[data-cid]'), cid = row.getAttribute('data-cid'), up = {};
     Array.prototype.forEach.call(row.querySelectorAll('[data-f]'), function (f) { var k = f.getAttribute('data-f'); up[k] = f.type === 'checkbox' ? f.checked : (f.value.trim() || null); });
-    up.card_color = row.querySelector('[data-color]').value;
+    up.card_bg = row.querySelector('[data-bg]').value.toUpperCase(); up.card_fg = row.querySelector('[data-fg]').value.toUpperCase();
     if (!up.name) return KA.toast('Name is required', true);
     if (up.profile_url && !/^https?:\/\//.test(up.profile_url)) return KA.toast('Profile URL should start with https://', true);
     var r = await s.from('creators').update(up).eq('id', cid);
