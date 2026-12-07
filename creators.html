@@ -78,7 +78,7 @@ KA.boot('creators', function (ctx) {
     if (!list.length) { host.innerHTML = '<div class="ka-empty">Nothing here.</div>'; return; }
     host.innerHTML = list.map(function (x) {
       var cr = x.creator_id && CREATORS[x.creator_id], ds = DS.filter(function (d) { return d.id === x.dataset_id; })[0];
-      var cert = ds && CERTS[x.user_id + '|' + ds.slug];
+      var certRole = ds ? ds.slug : 'idea-' + x.id.slice(0, 8), cert = CERTS[x.user_id + '|' + certRole];
       var prof = /^https?:\/\//.test(x.profile_url || '') ? '<a href="' + esc(x.profile_url) + '" target="_blank" rel="noopener">Profile</a>' : 'No profile link';
       return '<div class="cr-item" data-id="' + x.id + '">'
         + '<h3>' + esc(x.idea_title) + '</h3>'
@@ -95,7 +95,7 @@ KA.boot('creators', function (ctx) {
         + '<select class="ka-select" data-ds><option value="">Link the KOJOH project</option>' + DS.map(function (d) { return '<option value="' + d.id + '"' + (d.id === x.dataset_id ? ' selected' : '') + '>' + esc(d.title) + '</option>'; }).join('') + '</select>'
         + '<input class="ka-input" data-kaggle placeholder="Kaggle URL" value="' + esc(x.kaggle_url || '') + '"><button class="ka-btn ka-btn-sm" data-link>Link</button></div>'
         + '<div class="cr-row">' + (cert ? '<span class="cr-done">Certificate issued: <a href="' + SITE + '/certificate?id=' + esc(cert) + '" target="_blank" rel="noopener">' + esc(cert) + '</a></span>'
-          : '<button class="ka-btn ka-btn-primary ka-btn-sm" data-cert' + (ds && cr ? '' : ' disabled title="Create the profile and link the project first"') + '>Issue creator certificate</button>') + '</div>'
+          : '<button class="ka-btn ka-btn-primary ka-btn-sm" data-cert' + (cr ? '' : ' disabled title="Create the creator profile first"') + '>Issue creator certificate</button>' + (ds ? '' : ' <span class="ka-hint">No project linked yet: the certificate names the idea.</span>')) + '</div>'
         + '</div>';
     }).join('');
   }
@@ -155,10 +155,11 @@ KA.boot('creators', function (ctx) {
     }
     if (e.target.matches('[data-cert]')) {
       var ds = DS.filter(function (d) { return d.id === x.dataset_id; })[0];
-      if (!ds) return;
-      if (!KA.confirm('Issue a creator certificate to ' + x.name + ' for "' + ds.title + '"?')) return;
+      if (!x.creator_id) return KA.toast('Create the creator profile first', true);
+      var role = ds ? ds.slug : 'idea-' + x.id.slice(0, 8), roleTitle = ds ? ds.title : x.idea_title;
+      if (!KA.confirm('Issue a creator certificate to ' + x.name + ' for "' + roleTitle + '"?')) return;
       var c = code();
-      r = await s.from('practice_certificates').insert({ code: c, user_id: x.user_id, name: x.name, role: ds.slug, role_title: ds.title, level: 'creator', status: 'issued', issued_at: new Date().toISOString(), theme: (x.creator_id && CREATORS[x.creator_id] ? cols(CREATORS[x.creator_id]) : cols(x)).join('|') });
+      r = await s.from('practice_certificates').insert({ code: c, user_id: x.user_id, name: x.name, role: role, role_title: roleTitle, level: 'creator', status: 'issued', issued_at: new Date().toISOString(), theme: (x.creator_id && CREATORS[x.creator_id] ? cols(CREATORS[x.creator_id]) : cols(x)).join('|') });
       if (r.error) return KA.toast(r.error.message, true);
       try { navigator.clipboard.writeText(SITE + '/certificate?id=' + c); } catch (err) {}
       KA.toast('Certificate ' + c + ' issued. Link copied, send it to them.'); return load();

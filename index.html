@@ -182,7 +182,8 @@ KA.boot('dashboard', function(ctx){
     Promise.all([
       KA.supa.from('challenge_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       KA.supa.rpc('dataset_shelf'),
-      KA.supa.from('datasets').select('id, title, slug, is_published')
+      KA.supa.from('datasets').select('id, title, slug, is_published'),
+      KA.supa.from('creator_submissions').select('id', { count: 'exact', head: true }).eq('status', 'submitted')
     ]).then(function(r){
       var host = document.getElementById('kaAttn');
       if (!host) return;
@@ -190,6 +191,10 @@ KA.boot('dashboard', function(ctx){
       var pending = (r[0] && !r[0].error && r[0].count) || 0;
       if (pending) rows.push({ n: pending, warn: true, t: pending === 1 ? 'Submission waiting on review' : 'Submissions waiting on review',
         s: 'Score them so points reach the leaderboard.', href: 'submissions.html' });
+
+      var ideas = (r[3] && !r[3].error && r[3].count) || 0;
+      if (ideas) rows.unshift({ n: ideas, warn: true, t: ideas === 1 ? 'New creator idea' : 'New creator ideas',
+        s: 'Review the dataset, send feedback and issue the creator certificate.', href: 'creators.html' });
 
       var shelf = (r[1] && !r[1].error && r[1].data) || [];
       var sets = {}; ((r[2] && r[2].data) || []).forEach(function(x){ sets[x.id] = x; });

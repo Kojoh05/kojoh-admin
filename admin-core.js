@@ -166,6 +166,14 @@
       var promo = document.getElementById('kaPromo');
       if (promo && (wr + ce)) promo.innerHTML = '<b>Learners are waiting</b><p>' + wr + ' written answer' + (wr === 1 ? '' : 's') + ' and ' + ce + ' certificate' + (ce === 1 ? '' : 's') + ' to review.</p><a href="practice-review.html">Review now</a>';
     }, function(){});
+    supa.from('creator_submissions').select('id', { count: 'exact', head: true }).eq('status', 'submitted')
+      .then(function(r){
+        if (r.error || !r.count) return;
+        var b = document.querySelector('[data-nav="creators"] .ka-navbadge');
+        if (b) { b.textContent = r.count > 99 ? '99+' : String(r.count); b.hidden = false; b.setAttribute('aria-label', r.count + ' new creator ideas'); }
+        var dot = document.getElementById('kaBellDot'), bell = document.getElementById('kaBell');
+        if (dot && dot.hidden) { dot.hidden = false; bell.href = 'creators.html'; bell.title = r.count + ' new creator idea' + (r.count === 1 ? '' : 's'); }
+      }, function(){});
     supa.from('challenge_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending')
       .then(function(r){
         if (r.error || !r.count) return;
