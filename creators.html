@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>
+if (/^\/admin(\/|$)/.test(location.pathname)) document.write('<base href="/admin/">');
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>KOJOH Admin | Creators</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.cr-tabs{display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:1rem}
+.cr-tab{font:inherit;font-size:0.82rem;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:0.3rem 0.8rem;cursor:pointer}
+.cr-tab.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.cr-item{border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;margin-bottom:0.8rem;background:var(--card)}
+.cr-item h3{margin:0 0 0.2rem;font-size:1.02rem}
+.cr-meta{font-size:0.8rem;color:var(--muted);display:flex;gap:0.8rem;flex-wrap:wrap}
+.cr-desc{white-space:pre-wrap;font-size:0.88rem;line-height:1.5;margin:0.6rem 0;max-height:12rem;overflow:auto}
+.cr-row{display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-top:0.6rem}
+.cr-row .ka-input,.cr-row .ka-select{max-width:18rem}
+.cr-sw{display:inline-block;width:0.95rem;height:0.95rem;border-radius:4px;border:1px solid #141317;vertical-align:-2px;margin-right:0.3rem}
+.cc-classic{background:#fff}.cc-sand{background:#F4E9D8}.cc-mint{background:#DDF1E6}.cc-sky{background:#DCEBFA}.cc-rose{background:#F8E1E4}.cc-lilac{background:#E8E2F7}.cc-ink{background:#141317}
+.cr-done{font-size:0.82rem}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="supabase-config.js"></script>
+<script src="admin-core.js"></script>
+<script>
+KA.boot('creators', function (ctx) {
+  var main = ctx.main, s = KA.supa, esc = KA.esc;
+  var SITE = 'https://www.kojohhi.com';
+  var COLORS = ['classic', 'sand', 'mint', 'sky', 'rose', 'lilac', 'ink'];
+  var STATUS = [['submitted', 'New'], ['selected', 'Selected'], ['building', 'Building'], ['live', 'Live'], ['declined', 'Declined']];
+  var tab = 'submitted', SUBS = [], CREATORS = {}, DS = [], CERTS = {};
+
+  main.innerHTML = '<div class="ka-head"><div><h1>Creators</h1><p>Dataset ideas from <a href="' + SITE + '/creators" target="_blank" rel="noopener">kojohhi.com/creators</a>. '
+    + 'Pick the best, build the project, link it here, and issue the creator certificate. Only synthetic or openly licensed data: check every file before you use it.</p></div></div>'
+    + '<div class="cr-tabs" id="crTabs"></div><div id="crList"><div class="ka-empty">Loading</div></div>'
+    + '<div class="ka-card" style="margin-top:1.5rem"><h2>Creator profiles</h2><p class="ka-hint">Shown on the Creators page and on their project pages.</p><div id="crProfiles" style="margin-top:0.6rem"></div></div>';
+
+  function code() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = 'KJ-'; var r = new Uint32Array(8); crypto.getRandomValues(r); for (var i = 0; i < 8; i++) o += a[r[i] % a.length]; return o; }
+  function colorSel(id, cur) { return '<select class="ka-select" data-color="' + id + '">' + COLORS.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; }
+
+  async function load() {
+    var r = await Promise.all([
+      s.from('creator_submissions').select('*').order('created_at', { ascending: false }),
+      s.from('creators').select('*').order('created_at'),
+      s.from('datasets').select('id, slug, title, creator_id').order('title'),
+      s.from('practice_certificates').select('code, user_id, role').eq('level', 'creator')
+    ]);
+    if (r[0].error) { document.getElementById('crList').innerHTML = '<div class="ka-empty">Creators are not switched on yet. Run <code>supabase/schema-creators.sql</code> once in the Supabase SQL editor.</div>'; return; }
+    SUBS = r[0].data || []; DS = r[2].data || []; CREATORS = {}; CERTS = {};
+    (r[1].data || []).forEach(function (c) { CREATORS[c.id] = c; });
+    (r[3].data || []).forEach(function (c) { CERTS[c.user_id + '|' + c.role] = c.code; });
+    renderTabs(); renderList(); renderProfiles();
+  }
+
+  function renderTabs() {
+    var n = {}; SUBS.forEach(function (x) { n[x.status] = (n[x.status] || 0) + 1; });
+    document.getElementById('crTabs').innerHTML = STATUS.map(function (t) {
+      return '<button class="cr-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + ' (' + (n[t[0]] || 0) + ')</button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.onclick = function () { tab = b.getAttribute('data-tab'); renderTabs(); renderList(); }; });
+    var badge = document.querySelector('.ka-nav a[href="creators.html"] .ka-navbadge');
+    if (badge) { badge.hidden = !n.submitted; badge.textContent = n.submitted || ''; }
+  }
+
+  function renderList() {
+    var list = SUBS.filter(function (x) { return x.status === tab; }), host = document.getElementById('crList');
+    if (!list.length) { host.innerHTML = '<div class="ka-empty">Nothing here.</div>'; return; }
+    host.innerHTML = list.map(function (x) {
+      var cr = x.creator_id && CREATORS[x.creator_id], ds = DS.filter(function (d) { return d.id === x.dataset_id; })[0];
+      var cert = ds && CERTS[x.user_id + '|' + ds.slug];
+      var prof = /^https?:\/\//.test(x.profile_url || '') ? '<a href="' + esc(x.profile_url) + '" target="_blank" rel="noopener">Profile</a>' : 'No profile link';
+      return '<div class="cr-item" data-id="' + x.id + '">'
+        + '<h3>' + esc(x.idea_title) + '</h3>'
+        + '<div class="cr-meta"><span><b>' + esc(x.name) + '</b>' + (x.headline ? ', ' + esc(x.headline) : '') + '</span><span>' + prof + '</span><span>' + esc(x.email || '') + '</span>'
+        + '<span>' + esc(x.domain || '') + '</span><span>' + esc((x.tools || []).join(', ')) + '</span><span><i class="cr-sw cc-' + esc(x.card_color) + '"></i>' + esc(x.card_color) + '</span><span>' + KA.date(x.created_at) + '</span></div>'
+        + '<div class="cr-desc">' + esc(x.description) + '</div>'
+        + '<div class="cr-meta"><span>Sharing: <b>' + esc({ idea_only: 'idea only', synthetic: 'synthetic data they made', public: 'openly licensed data' }[x.data_kind]) + '</b></span>'
+        + (x.source_note ? '<span>Source: ' + esc(x.source_note) + '</span>' : '')
+        + (x.file_path ? '<span><a href="#" data-file="' + esc(x.file_path) + '">Download ' + esc(x.file_name || 'file') + '</a></span>' : '') + '</div>'
+        + '<div class="cr-row"><select class="ka-select" data-status>' + STATUS.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === x.status ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>'
+        + '<input class="ka-input" data-note placeholder="Private note" value="' + esc(x.admin_note || '') + '">'
+        + '<button class="ka-btn ka-btn-sm" data-save>Save</button></div>'
+        + '<div class="cr-row">' + (cr ? '<span class="cr-done">Creator: <b>' + esc(cr.name) + '</b> (/' + esc(cr.slug) + ')</span>' : '<button class="ka-btn ka-btn-sm" data-mkcreator>Create creator profile</button>')
+        + '<select class="ka-select" data-ds><option value="">Link the KOJOH project</option>' + DS.map(function (d) { return '<option value="' + d.id + '"' + (d.id === x.dataset_id ? ' selected' : '') + '>' + esc(d.title) + '</option>'; }).join('') + '</select>'
+        + '<input class="ka-input" data-kaggle placeholder="Kaggle URL" value="' + esc(x.kaggle_url || '') + '"><button class="ka-btn ka-btn-sm" data-link>Link</button></div>'
+        + '<div class="cr-row">' + (cert ? '<span class="cr-done">Certificate issued: <a href="' + SITE + '/certificate?id=' + esc(cert) + '" target="_blank" rel="noopener">' + esc(cert) + '</a></span>'
+          : '<button class="ka-btn ka-btn-primary ka-btn-sm" data-cert' + (ds && cr ? '' : ' disabled title="Create the profile and link the project first"') + '>Issue creator certificate</button>') + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  function renderProfiles() {
+    var host = document.getElementById('crProfiles'), list = Object.keys(CREATORS).map(function (k) { return CREATORS[k]; });
+    if (!list.length) { host.innerHTML = '<div class="ka-empty">No creator profiles yet.</div>'; return; }
+    host.innerHTML = list.map(function (c) {
+      var n = DS.filter(function (d) { return d.creator_id === c.id; }).length;
+      return '<div class="cr-item" data-cid="' + c.id + '"><div class="cr-row" style="margin-top:0">'
+        + '<input class="ka-input" data-f="name" value="' + esc(c.name) + '" placeholder="Name">'
+        + '<input class="ka-input" data-f="headline" value="' + esc(c.headline || '') + '" placeholder="Headline">'
+        + '<input class="ka-input" data-f="profile_url" value="' + esc(c.profile_url || '') + '" placeholder="Profile URL">'
+        + '<input class="ka-input" data-f="avatar_url" value="' + esc(c.avatar_url || '') + '" placeholder="Photo URL (optional)">'
+        + colorSel(c.id, c.card_color)
+        + '<label class="ka-hint"><input type="checkbox" data-f="is_featured"' + (c.is_featured ? ' checked' : '') + '> Show on Creators page</label>'
+        + '<button class="ka-btn ka-btn-sm" data-psave>Save</button><span class="ka-hint">' + n + ' project' + (n === 1 ? '' : 's') + '</span></div></div>';
+    }).join('');
+  }
+
+  document.getElementById('crList').addEventListener('click', async function (e) {
+    var item = e.target.closest('.cr-item'); if (!item) return;
+    var id = item.getAttribute('data-id'), x = SUBS.filter(function (q) { return q.id === id; })[0], r;
+    if (e.target.matches('[data-file]')) {
+      e.preventDefault();
+      r = await s.storage.from('creator-uploads').createSignedUrl(e.target.getAttribute('data-file'), 300);
+      if (r.error) return KA.toast(r.error.message, true);
+      window.open(r.data.signedUrl, '_blank', 'noopener'); return;
+    }
+    if (e.target.matches('[data-save]')) {
+      r = await s.from('creator_submissions').update({ status: item.querySelector('[data-status]').value, admin_note: item.querySelector('[data-note]').value || null, updated_at: new Date().toISOString() }).eq('id', id);
+      if (r.error) return KA.toast(r.error.message, true);
+      KA.toast('Saved'); return load();
+    }
+    if (e.target.matches('[data-mkcreator]')) {
+      var existing = Object.keys(CREATORS).map(function (k) { return CREATORS[k]; }).filter(function (c) { return c.user_id === x.user_id; })[0];
+      var cid = existing && existing.id;
+      if (!cid) {
+        var base = KA.slugify(x.name) || 'creator', slug = base, taken = Object.keys(CREATORS).map(function (k) { return CREATORS[k].slug; }), i = 2;
+        while (taken.indexOf(slug) >= 0) slug = base + '-' + i++;
+        r = await s.from('creators').insert({ user_id: x.user_id, slug: slug, name: x.name, headline: x.headline, profile_url: x.profile_url, card_color: x.card_color }).select('id').single();
+        if (r.error) return KA.toast(r.error.message, true);
+        cid = r.data.id;
+      }
+      r = await s.from('creator_submissions').update({ creator_id: cid, updated_at: new Date().toISOString() }).eq('id', id);
+      if (r.error) return KA.toast(r.error.message, true);
+      KA.toast(existing ? 'Linked to their existing profile' : 'Creator profile created'); return load();
+    }
+    if (e.target.matches('[data-link]')) {
+      var did = item.querySelector('[data-ds]').value || null, kg = item.querySelector('[data-kaggle]').value.trim() || null;
+      if (kg && !/^https:\/\/(www\.)?kaggle\.com\//.test(kg)) return KA.toast('That is not a Kaggle link', true);
+      if (did && !x.creator_id) return KA.toast('Create the creator profile first', true);
+      r = await s.from('creator_submissions').update({ dataset_id: did, kaggle_url: kg, updated_at: new Date().toISOString() }).eq('id', id);
+      if (!r.error && did) r = await s.from('datasets').update({ creator_id: x.creator_id }).eq('id', did);
+      if (r.error) return KA.toast(r.error.message, true);
+      KA.toast(did ? 'Project credited. Publish the website so the credit shows on the project page.' : 'Saved'); return load();
+    }
+    if (e.target.matches('[data-cert]')) {
+      var ds = DS.filter(function (d) { return d.id === x.dataset_id; })[0];
+      if (!ds) return;
+      if (!KA.confirm('Issue a creator certificate to ' + x.name + ' for "' + ds.title + '"?')) return;
+      var c = code();
+      r = await s.from('practice_certificates').insert({ code: c, user_id: x.user_id, name: x.name, role: ds.slug, role_title: ds.title, level: 'creator', status: 'issued', issued_at: new Date().toISOString(), theme: x.card_color });
+      if (r.error) return KA.toast(r.error.message, true);
+      try { navigator.clipboard.writeText(SITE + '/certificate?id=' + c); } catch (err) {}
+      KA.toast('Certificate ' + c + ' issued. Link copied, send it to them.'); return load();
+    }
+  });
+
+  document.getElementById('crProfiles').addEventListener('click', async function (e) {
+    if (!e.target.matches('[data-psave]')) return;
+    var row = e.target.closest('[data-cid]'), cid = row.getAttribute('data-cid'), up = {};
+    Array.prototype.forEach.call(row.querySelectorAll('[data-f]'), function (f) { var k = f.getAttribute('data-f'); up[k] = f.type === 'checkbox' ? f.checked : (f.value.trim() || null); });
+    up.card_color = row.querySelector('[data-color]').value;
+    if (!up.name) return KA.toast('Name is required', true);
+    if (up.profile_url && !/^https?:\/\//.test(up.profile_url)) return KA.toast('Profile URL should start with https://', true);
+    var r = await s.from('creators').update(up).eq('id', cid);
+    if (r.error) return KA.toast(r.error.message, true);
+    KA.toast('Profile saved'); load();
+  });
+
+  load();
+});
+</script>
+</body>
+</html>
