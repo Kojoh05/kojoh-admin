@@ -22,5 +22,23 @@
   "title": "Why Your On-Time Rate Is Wrong: The Dashboard Clock Trap (With a SQL Fix)",
   "description": "A dashboard says 91% on time. The customer clock says 78%. Same orders, two start times. How to spot the trap, fix it in SQL and explain it in an interview.",
   "rev": "2026-12-06T18:43:44Z"
+ },
+ {
+  "slug": "sql-projects-for-beginners-with-datasets",
+  "title": "SQL Projects for Beginners: 8 Ideas With Real Datasets (5 Free)",
+  "description": "8 SQL projects for beginners with messy real-world datasets: a skill ladder from SELECT to window functions, 5 queries to include and a resume line. 5 are free.",
+  "rev": "2026-12-12T17:54:04Z"
+ },
+ {
+  "slug": "customer-support-ticket-dataset-cx-projects",
+  "title": "Customer Support Ticket Dataset: 8 CX Analytics Project Ideas (Free)",
+  "description": "A free customer support ticket dataset from an Indian appliance brand: 24,000+ tickets, 6 channels, 12 agents. 8 CX analytics project ideas with SQL.",
+  "rev": "2026-12-12T17:54:04Z"
+ },
+ {
+  "slug": "pharmacy-inventory-dataset-expiry-analysis",
+  "title": "Pharmacy Inventory Dataset: Find Where Expired Medicines Eat the Profit",
+  "description": "A pharmacy inventory dataset from six Indore stores: sales, purchases, batches and expiry. 6 analyses, the stock-flow SQL and a dashboard plan.",
+  "rev": "2026-12-12T17:54:04Z"
  }
 ]
