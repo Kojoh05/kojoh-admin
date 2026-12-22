@@ -305,6 +305,27 @@
 
   KA.SKIP_LOGIN = false;
 
+
+  // Timed sales: a sale stores the normal price in meta.pre_sale_price and its end in meta.sale_end.
+  // After the end, the first admin page that opens puts the normal prices back.
+  KA.endExpiredSales = function(supa){
+    supa = supa || KA.supa;
+    return supa.from('datasets').select('id, title, price, meta').not('meta->pre_sale_price', 'is', null).then(function(r){
+      var now = Date.now(), done = [];
+      var due = (r.data || []).filter(function(d){ var e = Date.parse((d.meta || {}).sale_end || ''); return e && e < now; });
+      return due.reduce(function(p, d){
+        return p.then(function(){
+          var meta = Object.assign({}, d.meta), back = Number(meta.pre_sale_price);
+          delete meta.pre_sale_price; delete meta.sale; delete meta.sale_end;
+          return supa.from('datasets').update({ price: back, meta: meta }).eq('id', d.id).then(function(u){ if (!u.error) done.push(d.title); });
+        });
+      }, Promise.resolve()).then(function(){
+        if (done.length && KA.toast) KA.toast('Sale ended: normal prices are back on ' + done.length + ' projects');
+        return done;
+      });
+    });
+  };
+
   KA.boot = function(pageKey, onReady){
     if (!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase)) {
       document.body.innerHTML = gateHtml('denied', 'Supabase is not configured. Fill in supabase-config.js.');
@@ -381,6 +402,7 @@
           });
           wireChangePassword(supa, session);
           wireShell(supa);
+          try { KA.endExpiredSales(supa); } catch (e) {}
           onReady({ session: session, profile: r.data, main: document.getElementById('kaMain') });
         });
     }
